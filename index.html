@@ -1,0 +1,725 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TOTALITY — Eclipse Simulator</title>
+<style>
+:root{
+  --glass:rgba(10,15,26,.62);
+  --border:rgba(255,255,255,.16);
+  --text:#f7f9ff;
+  --muted:#aab3c7;
+  --accent:#8ec5ff;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:#06101d;color:var(--text);font-family:Inter,Segoe UI,Arial,sans-serif;overflow:hidden}
+button,input,select{font:inherit}
+#game{position:relative;width:100vw;height:100vh;overflow:hidden;background:linear-gradient(#6db5ff 0%,#bfe4ff 56%,#f4cb8f 76%,#214466 100%)}
+#skyTint{position:absolute;inset:0;pointer-events:none;background:rgba(0,0,0,0)}
+#stars{position:absolute;inset:0;opacity:0;transition:opacity .2s;background-image:
+ radial-gradient(circle at 12% 21%,#fff 0 1px,transparent 1.5px),
+ radial-gradient(circle at 23% 12%,#fff 0 1px,transparent 1.5px),
+ radial-gradient(circle at 38% 29%,#fff 0 1px,transparent 1.5px),
+ radial-gradient(circle at 54% 13%,#fff 0 1px,transparent 1.5px),
+ radial-gradient(circle at 69% 25%,#fff 0 1px,transparent 1.5px),
+ radial-gradient(circle at 82% 9%,#fff 0 1px,transparent 1.5px),
+ radial-gradient(circle at 91% 31%,#fff 0 1px,transparent 1.5px)}
+#sunWrap{position:absolute;left:50%;top:21%;width:150px;height:150px;transform:translate(-50%,-50%)}
+#sun{position:absolute;inset:0;border-radius:50%;background:#fff8c7;box-shadow:0 0 30px 14px #fff1aa,0 0 80px 28px rgba(255,224,128,.72)}
+#corona{position:absolute;inset:-38px;border-radius:50%;opacity:0;transition:opacity .15s;background:radial-gradient(circle,transparent 35%,rgba(255,255,255,.92) 43%,rgba(221,235,255,.48) 56%,transparent 73%);filter:blur(2px)}
+#occluder{position:absolute;width:150px;height:150px;border-radius:50%;left:-185px;top:0;background:radial-gradient(circle at 32% 30%,#2e3540,#06080c 63%);box-shadow:inset -18px -12px 30px rgba(0,0,0,.55)}
+#occluder.mars{background:radial-gradient(circle at 35% 30%,#c56e4d,#7b2d20 50%,#26100f 85%)}
+#occluder.jupiter{background:repeating-linear-gradient(0deg,#c7aa7a 0 10px,#8f6a52 10px 20px,#e3c89d 20px 31px,#9c7455 31px 41px);box-shadow:inset -20px -10px 35px rgba(0,0,0,.32)}
+#horizon{position:absolute;left:0;right:0;bottom:27%;height:14%;background:linear-gradient(transparent,rgba(255,154,81,.32))}
+#ground{position:absolute;left:-5%;right:-5%;bottom:-8%;height:42%;background:linear-gradient(#476f3a,#1d3d2b 65%);clip-path:polygon(0 45%,9% 38%,17% 44%,26% 29%,34% 43%,47% 23%,59% 40%,69% 30%,79% 44%,90% 25%,100% 40%,100% 100%,0 100%)}
+#road{position:absolute;left:43%;bottom:-12%;width:20%;height:54%;background:linear-gradient(90deg,#333 0 44%,#e6d789 44% 48%,#333 48% 52%,#e6d789 52% 56%,#333 56%);clip-path:polygon(42% 0,58% 0,100% 100%,0 100%)}
+.town{position:absolute;bottom:22%;width:70px;background:#313b48;border:2px solid rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(0,0,0,.3)}
+.town:after{content:"";position:absolute;inset:12px 10px;background:repeating-linear-gradient(90deg,#f8cf75 0 9px,transparent 9px 18px),repeating-linear-gradient(0deg,transparent 0 13px,rgba(0,0,0,.5) 13px 18px);opacity:.72}
+.b1{left:11%;height:110px}.b2{left:19%;height:78px}.b3{right:15%;height:125px}.b4{right:25%;height:85px}
+.tree{position:absolute;bottom:22%;width:20px;height:80px;background:#172b21}
+.tree:before{content:"";position:absolute;width:62px;height:65px;border-radius:50%;left:-21px;top:-30px;background:#274b31}.t1{left:29%}.t2{left:34%;transform:scale(.8)}.t3{right:33%}
+#player{position:absolute;left:50%;bottom:8%;width:24px;height:60px;transform:translateX(-50%);filter:drop-shadow(0 8px 6px rgba(0,0,0,.45))}
+#player .head{width:20px;height:20px;border-radius:50%;background:#d4a076;margin:auto}
+#player .body{width:24px;height:30px;background:#18263b;border-radius:8px 8px 4px 4px}
+#player .legs{width:22px;height:20px;margin:auto;background:linear-gradient(90deg,#121820 0 38%,transparent 38% 62%,#121820 62%)}
+#clouds{position:absolute;inset:0;pointer-events:none;opacity:.25}
+.cloud{position:absolute;width:150px;height:38px;border-radius:40px;background:rgba(255,255,255,.9);filter:blur(.3px)}
+.cloud:before,.cloud:after{content:"";position:absolute;border-radius:50%;background:inherit}.cloud:before{width:60px;height:60px;left:25px;top:-24px}.cloud:after{width:80px;height:70px;right:18px;top:-31px}
+.c1{left:8%;top:11%}.c2{right:8%;top:35%;transform:scale(.75)}
+.panel{position:absolute;background:var(--glass);backdrop-filter:blur(18px);border:1px solid var(--border);border-radius:18px;box-shadow:0 15px 45px rgba(0,0,0,.25)}
+#hud{left:18px;top:18px;padding:14px 16px;min-width:250px}
+#controls{right:18px;top:18px;padding:14px;width:min(330px,calc(100vw - 36px));max-height:calc(100vh - 36px);overflow:auto}
+#mission{left:18px;bottom:18px;padding:12px 15px;max-width:330px}
+#toast{position:absolute;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:rgba(0,0,0,.72);padding:10px 16px;border-radius:999px;opacity:0;transition:.25s}
+#game.foggy:after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(220,230,236,.18),rgba(220,230,236,.56));backdrop-filter:blur(6px);pointer-events:none;z-index:8}
+#hud,#controls,#mission,#toast,#hint{z-index:20}
+h1{font-size:18px;margin:0 0 8px;letter-spacing:.13em}
+.big{font-size:27px;font-weight:800}
+.muted{color:var(--muted);font-size:12px}
+.statline{display:flex;justify-content:space-between;gap:12px;margin-top:5px}
+.section{padding:11px 0;border-top:1px solid rgba(255,255,255,.1)}
+.section:first-of-type{border-top:0}
+label{display:block;font-size:12px;color:#dce6f8;margin-bottom:5px}
+select,input[type=range]{width:100%}
+select,button{border:1px solid var(--border);background:rgba(255,255,255,.08);color:white;border-radius:11px;padding:9px}
+select option{color:#111}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+button{cursor:pointer;transition:.15s}
+button:hover{background:rgba(255,255,255,.16)}
+button.primary{background:#d8ebff;color:#07111f;font-weight:700}
+button.active{outline:2px solid #bfe0ff}
+#progress{height:6px;border-radius:8px;background:rgba(255,255,255,.12);overflow:hidden;margin:8px 0}
+#bar{height:100%;width:0;background:#e8f4ff}
+#glassesOverlay{position:absolute;inset:0;background:rgba(4,18,30,.72);mix-blend-mode:multiply;pointer-events:none;opacity:0}
+#meteors,#aurora,#flash{position:absolute;inset:0;pointer-events:none}
+#meteors{overflow:hidden}
+.meteor{position:absolute;width:120px;height:2px;background:linear-gradient(90deg,rgba(255,255,255,0),#fff);transform:rotate(-28deg);animation:shoot 1.1s linear forwards;filter:drop-shadow(0 0 4px white)}
+@keyframes shoot{from{transform:translate(0,0) rotate(-28deg);opacity:1}to{transform:translate(-420px,240px) rotate(-28deg);opacity:0}}
+@keyframes windShake{from{transform:translateX(-2px)}to{transform:translateX(2px)}}
+#aurora{opacity:0;background:radial-gradient(ellipse at 50% 10%,rgba(106,255,180,.22),transparent 45%),linear-gradient(120deg,transparent 25%,rgba(108,255,211,.17) 40%,rgba(146,101,255,.16) 55%,transparent 70%);filter:blur(16px);transition:.4s}
+#flash{background:white;opacity:0}
+#risingMoon{position:absolute;left:76%;bottom:20%;width:88px;height:88px;border-radius:50%;background:radial-gradient(circle at 35% 32%,#e9edf4,#cbd3df 52%,#8f99a8 78%);box-shadow:0 0 24px rgba(226,235,255,.35);opacity:.8;transform:translateY(95px);transition:transform .4s,opacity .4s;z-index:1}
+#risingMoon:before,#risingMoon:after{content:"";position:absolute;border-radius:50%;background:rgba(100,110,125,.18)}
+#risingMoon:before{width:18px;height:18px;left:18px;top:28px}
+#risingMoon:after{width:12px;height:12px;right:20px;top:17px}
+.npc{position:absolute;bottom:23%;width:28px;height:58px;z-index:4}
+.npcHead{width:20px;height:20px;border-radius:50%;background:#c99673;margin:auto}
+.npcBody{width:28px;height:36px;border-radius:8px 8px 3px 3px;background:#25344a}
+.n1{left:31%}.n2{left:35%;transform:scale(.9)}.n3{right:38%}.n4{right:32%;transform:scale(.82)}
+.n5{left:24%;transform:scale(.86)}.n6{left:40%;transform:scale(.78)}.n7{right:24%;transform:scale(.9)}.n8{right:18%;transform:scale(.74)}
+.alt1{background:#5a3144}.alt2{background:#2f594c}.alt3{background:#594b2e}.alt4{background:#493b68}
+.bubble{position:absolute;bottom:70px;left:50%;transform:translateX(-50%);min-width:110px;max-width:160px;padding:7px 9px;border-radius:11px;background:rgba(255,255,255,.92);color:#10151e;font-size:11px;text-align:center;box-shadow:0 5px 15px rgba(0,0,0,.2)}
+.bubble:after{content:"";position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);border-left:6px solid transparent;border-right:6px solid transparent;border-top:6px solid rgba(255,255,255,.92)}
+#hint{position:absolute;left:50%;top:10px;transform:translateX(-50%);font-size:12px;color:#eef4ff;background:rgba(0,0,0,.35);padding:7px 11px;border-radius:999px}
+@media(max-width:720px){
+ #controls{top:auto;bottom:12px;right:12px;left:12px;width:auto;max-height:46vh}
+ #hud{left:12px;top:12px;min-width:205px}
+ #mission{display:none}
+ #sunWrap{top:19%;transform:translate(-50%,-50%) scale(.8)}
+ #hint{display:none}
+}
+
+/* V4 OVERHAUL */
+#socialPanel{position:absolute;left:18px;top:270px;width:290px;max-height:310px;overflow:auto;padding:12px;z-index:20}
+#socialPanel h2{font-size:13px;margin:0 0 8px;letter-spacing:.08em}
+.post{padding:8px 0;border-top:1px solid rgba(255,255,255,.08)}
+.post:first-of-type{border-top:0}
+.post strong{font-size:12px}
+.post p{margin:3px 0 0;font-size:11px;color:#dbe5f4;line-height:1.35}
+.post .meta{font-size:10px;color:#93a2b7}
+#eventBanner{position:absolute;left:50%;top:68px;transform:translateX(-50%) translateY(-12px);z-index:25;padding:9px 14px;border-radius:999px;background:rgba(8,13,22,.75);border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(14px);font-size:12px;opacity:0;transition:.25s}
+#climateBar{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:19;background:rgba(8,13,22,.64);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:10px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;max-width:65vw}
+#climateBar button{padding:7px 9px;font-size:11px}
+.npc{transition:left .9s linear,bottom .9s linear,transform .25s;will-change:left,bottom}
+.npc.walking .npcBody{animation:bob .35s infinite alternate}
+@keyframes bob{from{transform:translateY(0)}to{transform:translateY(-2px)}}
+.reactionIcon{position:absolute;left:50%;bottom:105px;transform:translateX(-50%);font-size:18px;animation:pop .7s ease forwards;pointer-events:none}
+@keyframes pop{0%{opacity:0;transform:translate(-50%,8px) scale(.7)}35%{opacity:1;transform:translate(-50%,-4px) scale(1.15)}100%{opacity:0;transform:translate(-50%,-24px) scale(1)}}
+#heatHaze{position:absolute;inset:0;pointer-events:none;z-index:7;opacity:0;background:repeating-linear-gradient(0deg,rgba(255,170,90,.03) 0 4px,transparent 4px 8px);filter:blur(.8px)}
+#rain{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:6}
+.drop{position:absolute;width:1px;height:24px;background:rgba(205,225,255,.55);animation:rain .65s linear forwards}
+@keyframes rain{from{transform:translateY(-30px)}to{transform:translateY(105vh)}}
+#temperatureBadge{position:absolute;right:20px;bottom:18px;z-index:19;padding:9px 12px;border-radius:14px;background:rgba(8,13,22,.62);border:1px solid rgba(255,255,255,.14);font-weight:700;font-size:12px}
+@media(max-width:900px){
+ #socialPanel{display:none}
+ #climateBar{display:none}
+ #temperatureBadge{display:none}
+}
+
+
+#satellite,#comet{position:absolute;pointer-events:none;z-index:2;opacity:0}
+#satellite{width:8px;height:8px;border-radius:50%;background:white;box-shadow:0 0 8px white}
+#comet{width:160px;height:3px;background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.9));transform:rotate(-18deg);filter:drop-shadow(0 0 5px white)}
+#festivalLights{position:absolute;left:18%;right:18%;bottom:31%;height:18px;opacity:0;z-index:5;background:radial-gradient(circle,#ffd66b 0 3px,transparent 4px) 0 0/28px 18px repeat-x;filter:drop-shadow(0 0 5px rgba(255,214,107,.7))}
+#droneShow{position:absolute;left:50%;top:14%;transform:translateX(-50%);font-size:34px;letter-spacing:10px;opacity:0;z-index:4;text-shadow:0 0 12px white}
+body.quake #game{animation:quake .12s linear 8}
+@keyframes quake{0%{transform:translate(0)}25%{transform:translate(3px,-2px)}50%{transform:translate(-3px,2px)}75%{transform:translate(2px,1px)}100%{transform:translate(0)}}
+
+
+/* V6 MASSIVE ATMOSPHERE + NPC REACTION OVERHAUL */
+#snow,#ash,#sand,#fireflies,#rainbow,#halo,#planetGlow,#ufo,#volcanoGlow{position:absolute;inset:0;pointer-events:none;z-index:6}
+#snow,#ash,#sand,#fireflies{overflow:hidden}.particle{position:absolute;pointer-events:none}
+.snowflake{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.9);animation:snowFall linear forwards}
+@keyframes snowFall{from{transform:translateY(-20px)}to{transform:translateY(105vh) translateX(45px)}}
+.ashflake{width:5px;height:5px;border-radius:50%;background:rgba(90,85,82,.72);animation:ashFall linear forwards}
+@keyframes ashFall{from{transform:translateY(-20px)}to{transform:translateY(105vh) translateX(-70px) rotate(280deg)}}
+.sandgrain{width:22px;height:2px;background:rgba(232,190,112,.5);animation:sandFly linear forwards}
+@keyframes sandFly{from{transform:translateX(-30px)}to{transform:translateX(105vw)}}
+.firefly{width:5px;height:5px;border-radius:50%;background:#fff6a2;box-shadow:0 0 10px #fff6a2;animation:fireflyMove ease-in-out forwards}
+@keyframes fireflyMove{0%{transform:translate(0,0);opacity:0}20%{opacity:1}100%{transform:translate(120px,-80px);opacity:0}}
+#rainbow{opacity:0;background:radial-gradient(ellipse at 50% 100%,transparent 47%,rgba(255,0,0,.16) 48% 49%,rgba(255,140,0,.16) 49% 50%,rgba(255,230,0,.16) 50% 51%,rgba(50,220,110,.16) 51% 52%,rgba(70,140,255,.16) 52% 53%,rgba(160,90,255,.16) 53% 54%,transparent 54.5%);transition:.35s}
+#halo{opacity:0;background:radial-gradient(circle at 50% 21%,transparent 0 115px,rgba(255,255,255,.22) 118px 122px,transparent 126px);transition:.35s}
+#planetGlow{opacity:0;background:radial-gradient(circle at 50% 21%,rgba(150,190,255,.18),transparent 28%);transition:.35s}
+#ufo{inset:auto;left:6%;top:13%;width:80px;height:24px;border-radius:50%;background:linear-gradient(#d8e5ef,#647486);box-shadow:0 0 22px rgba(160,230,255,.55);opacity:0;z-index:4}
+#ufo:before{content:"";position:absolute;width:34px;height:16px;border-radius:50% 50% 20% 20%;left:23px;top:-8px;background:#9ed5e8}
+#volcanoGlow{opacity:0;background:radial-gradient(ellipse at 12% 76%,rgba(255,87,25,.33),transparent 22%)}
+#crowdMood{position:absolute;left:18px;bottom:18px;z-index:21;padding:9px 12px;border-radius:14px;background:rgba(8,13,22,.62);border:1px solid rgba(255,255,255,.14);font-size:11px}
+#reactionLog{position:absolute;right:18px;bottom:18px;width:270px;max-height:180px;overflow:auto;z-index:21;padding:10px}
+#reactionLog h2{font-size:12px;margin:0 0 7px}.logItem{font-size:10px;color:#d9e3f0;padding:5px 0;border-top:1px solid rgba(255,255,255,.08)}
+.npc .nameTag{position:absolute;bottom:-16px;left:50%;transform:translateX(-50%);font-size:9px;color:#e7edf8;white-space:nowrap;text-shadow:0 1px 3px #000}
+.npc.excited{animation:npcJump .38s ease 2}.npc.scared{animation:npcShake .12s linear 7}.npc.cold .npcBody{filter:hue-rotate(170deg)}.npc.hot .npcBody{filter:saturate(1.4) brightness(1.15)}
+@keyframes npcJump{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}@keyframes npcShake{0%{margin-left:0}50%{margin-left:4px}100%{margin-left:-4px}}
+#occluder.mercury{background:radial-gradient(circle at 30% 28%,#aaa59a,#5e5b56 62%,#232323)}
+#occluder.venus{background:radial-gradient(circle at 34% 30%,#ead9a9,#bd9561 58%,#6e543d)}
+#occluder.saturn{background:radial-gradient(circle at 36% 30%,#d9c28d,#a88a5e 62%,#65513f)}
+#occluder.saturn:after{content:"";position:absolute;left:-34px;top:60px;width:220px;height:28px;border:8px solid rgba(207,187,138,.78);border-radius:50%;transform:rotate(-12deg);z-index:-1}
+#occluder.uranus{background:radial-gradient(circle at 34% 30%,#b9f1ef,#6fbfc6 62%,#365d67)}
+#occluder.neptune{background:radial-gradient(circle at 34% 30%,#6ca4ff,#2446b5 60%,#14275f)}
+#occluder.earth{background:radial-gradient(circle at 35% 28%,#6cc0ff,#1a69a8 48%,#163d6e)}
+#occluder.blackhole{background:#000;box-shadow:0 0 0 5px rgba(255,194,95,.35),0 0 22px 10px rgba(255,130,45,.33)}
+@media(max-width:900px){#reactionLog,#crowdMood{display:none}}
+
+</style>
+</head>
+<body>
+<div id="game" tabindex="0" aria-label="Interactive solar eclipse simulator">
+  <div id="stars"></div>
+  <div id="meteors"></div>
+  <div id="aurora"></div>
+  <div id="flash"></div>
+  <div id="risingMoon" aria-hidden="true"></div>
+  <div id="satellite"></div>
+  <div id="comet"></div>
+  <div id="festivalLights"></div>
+  <div id="droneShow">✦ ✦ ✦ ✦ ✦</div>
+  <div id="heatHaze"></div>
+  <div id="rain"></div><div id="snow"></div><div id="ash"></div><div id="sand"></div><div id="fireflies"></div><div id="rainbow"></div><div id="halo"></div><div id="planetGlow"></div><div id="ufo"></div><div id="volcanoGlow"></div>
+  <div id="horizon"></div>
+  <div id="sunWrap"><div id="corona"></div><div id="sun"></div><div id="occluder"></div></div>
+  <div id="clouds"><div class="cloud c1"></div><div class="cloud c2"></div></div>
+  <div id="skyTint"></div>
+  <div class="town b1"></div><div class="town b2"></div><div class="town b3"></div><div class="town b4"></div>
+  <div class="npc n1"><div class="bubble">"This is unreal!"</div><div class="npcHead"></div><div class="npcBody"></div></div>
+  <div class="npc n2"><div class="bubble">"How dark will it get?"</div><div class="npcHead"></div><div class="npcBody"></div></div>
+  <div class="npc n3"><div class="bubble">"I brought eclipse glasses!"</div><div class="npcHead"></div><div class="npcBody"></div></div>
+  <div class="npc n4"><div class="bubble">"Look at the sky!"</div><div class="npcHead"></div><div class="npcBody"></div></div>
+  <div class="npc n5"><div class="bubble">"My camera is ready!"</div><div class="npcHead"></div><div class="npcBody alt1"></div></div>
+  <div class="npc n6"><div class="bubble">"That light looks so weird."</div><div class="npcHead"></div><div class="npcBody alt2"></div></div>
+  <div class="npc n7"><div class="bubble">"I can see the Moon!"</div><div class="npcHead"></div><div class="npcBody alt3"></div></div>
+  <div class="npc n8"><div class="bubble">"Best viewing spot ever."</div><div class="npcHead"></div><div class="npcBody alt4"></div></div>
+  <div class="tree t1"></div><div class="tree t2"></div><div class="tree t3"></div>
+  <div id="ground"></div><div id="road"></div>
+  <div id="player"><div class="head"></div><div class="body"></div><div class="legs"></div></div>
+  <div id="glassesOverlay"></div>
+  <div id="hint">WASD / Arrow keys to move • E to interact</div>
+
+  <section id="hud" class="panel">
+    <h1>TOTALITY</h1>
+    <div class="big"><span id="coverage">0</span>%</div>
+    <div class="muted">ECLIPSE COVERAGE</div>
+    <div id="progress"><div id="bar"></div></div>
+    <div class="statline"><span>Phase</span><b id="phase">Partial</b></div>
+    <div class="statline"><span>Time</span><b id="clock">18:00</b></div>
+    <div class="statline"><span>Temp</span><b id="temp">24.0°C</b></div>
+    <div class="statline"><span>Light</span><b id="light">100%</b></div>
+  </section>
+
+
+  <section id="socialPanel" class="panel">
+    <h2>🌐 ECLIPSE SOCIAL</h2>
+    <div id="feed"></div>
+  </section>
+  <div id="eventBanner"></div>
+  <div id="climateBar">
+    <button type="button" data-climate="normal">🌤 Normal</button>
+    <button type="button" data-climate="super">🔥 Super El Niño</button>
+    <button type="button" data-climate="mega">☄ Mega El Niño</button>
+    <button type="button" data-climate="cold">❄ Sudden Chill</button>
+    <button type="button" data-climate="rainburst">🌧 Rainburst</button>
+  </div>
+  <div id="crowdMood">Crowd mood: <b id="moodValue">Calm</b></div><section id="reactionLog" class="panel"><h2>👥 LIVE CROWD REACTIONS</h2><div id="reactionItems"></div></section><div id="temperatureBadge">Climate: <span id="climateName">Normal</span></div>
+
+  <aside id="controls" class="panel">
+    <h1>ECLIPSE CONTROL</h1>
+    <div class="section">
+      <label for="body">Occulting body</label>
+      <select id="body">
+        <option value="moon">Moon</option>
+        <option value="mercury">Mercury</option>
+        <option value="venus">Venus</option>
+        <option value="mars">Mars</option>
+        <option value="jupiter">Jupiter</option>
+        <option value="saturn">Saturn</option>
+        <option value="uranus">Uranus</option>
+        <option value="neptune">Neptune</option>
+        <option value="earth">Earth</option>
+        <option value="blackhole">Black Hole</option>
+      </select>
+    </div>
+    <div class="section">
+      <label for="speed">Simulation speed: <b id="speedLabel">1×</b></label>
+      <input id="speed" type="range" min="0" max="6" step="1" value="1">
+      <div class="muted">0× pause • 1× real-ish • up to 120×</div>
+    </div>
+    <div class="section">
+      <label for="manual">Jump through eclipse</label>
+      <input id="manual" type="range" min="0" max="1000" value="0">
+    </div>
+    <div class="section row">
+      <button id="play" type="button" class="primary">▶ Play</button>
+      <button id="totality" type="button">🌑 Totality</button>
+      <button id="reset" type="button">↺ Reset</button>
+      <button id="glasses" type="button">🕶 Glasses</button>
+    </div>
+    <div class="section">
+      <label for="darkness">World darkness: <b id="darknessLabel">Auto</b></label>
+      <input id="darkness" type="range" min="0" max="100" value="0">
+      <div class="muted">0 = eclipse controlled • 100 = near night</div>
+    </div>
+    <div class="section">
+      <label for="weather">Weather</label>
+      <select id="weather">
+        <option value="clear">Clear</option>
+        <option value="cloudy">Cloudy</option>
+        <option value="storm">Stormy</option>
+        <option value="rain">Heavy Rain</option>
+        <option value="snow">Snow</option>
+        <option value="blizzard">Blizzard</option>
+        <option value="fog">Dense Fog</option>
+        <option value="sandstorm">Sandstorm</option>
+        <option value="ashfall">Volcanic Ash</option>
+        <option value="heat">Heat Haze</option>
+        <option value="windy">Very Windy</option>
+        <option value="afterrain">After-Rain Rainbow</option>
+      </select>
+    </div>
+    <div class="section">
+      <label for="event">Special event</label>
+      <select id="event">
+        <option value="none">None</option>
+        <option value="meteor">Meteor shower</option>
+        <option value="storm">Thunderstorm</option>
+        <option value="aurora">Aurora</option>
+        <option value="wind">Strong winds</option>
+        <option value="fog">Heavy fog</option>
+        <option value="blackout">Town blackout</option>
+        <option value="supermoon">Supermoon rise</option>
+        <option value="redsky">Red sky event</option>
+        <option value="starburst">Extreme starfield</option>
+        <option value="fireball">Bright fireball</option>
+        <option value="dust">Dust storm</option>
+        <option value="hail">Hail burst</option>
+        <option value="heatwave">Extreme heatwave</option>
+        <option value="coldfront">Sudden cold front</option>
+        <option value="powerrestore">Power restoration</option>
+        <option value="satellite">Satellite pass</option>
+        <option value="comet">Comet appearance</option>
+        <option value="earthquake">Ground tremor</option>
+        <option value="sirens">Emergency sirens</option>
+        <option value="festival">Eclipse festival</option>
+        <option value="drone">Drone light show</option>
+        <option value="solarflare">Solar flare visual</option>
+        <option value="halo">Solar halo</option>
+        <option value="fireflies">Firefly swarm</option>
+        <option value="ufo">UFO flyby</option>
+        <option value="volcano">Distant volcano glow</option>
+        <option value="doublemeteor">Double meteor burst</option>
+        <option value="nightfall">Instant night mode</option>
+      </select>
+    </div>
+    <div class="section row">
+      <button id="streetlights" type="button">💡 Streetlights</button>
+      <button id="photo" type="button">📸 Photo</button>
+      <button id="crowd" type="button">🙌 Crowd</button>
+      <button id="birds" type="button">🐦 Birds</button>
+      <button id="moveCrowd" type="button">🚶 Roam</button>
+      <button id="postNow" type="button">📱 New Post</button>
+      <button id="panic" type="button">😱 Panic Mode</button>
+      <button id="celebrate" type="button">🎉 Celebrate</button>
+      <button id="freezeCrowd" type="button">🧍 Freeze Crowd</button>
+      <button id="resetCrowd" type="button">🔄 Reset Crowd</button>
+    </div>
+  </aside>
+
+  <section id="mission" class="panel">
+    <b>MISSION: CHASE THE SHADOW</b>
+    <div class="muted" style="margin-top:5px">Reach totality, try different planets, change the weather and capture the eclipse.</div>
+    <div style="margin-top:8px"><span id="score">0</span> discoveries</div>
+  </section>
+  <div id="toast" role="status" aria-live="polite"></div>
+</div>
+<script>
+(() => {
+ const game=document.getElementById('game'), occ=document.getElementById('occluder');
+ const coverage=document.getElementById('coverage'),bar=document.getElementById('bar'),phase=document.getElementById('phase');
+ const temp=document.getElementById('temp'),light=document.getElementById('light'),clock=document.getElementById('clock');
+ const corona=document.getElementById('corona'),stars=document.getElementById('stars'),skyTint=document.getElementById('skyTint');
+ const speed=document.getElementById('speed'),speedLabel=document.getElementById('speedLabel'),manual=document.getElementById('manual');
+ const play=document.getElementById('play'),body=document.getElementById('body'),clouds=document.getElementById('clouds');
+ const weather=document.getElementById('weather'), glassesOverlay=document.getElementById('glassesOverlay');
+ const darkness=document.getElementById('darkness'), darknessLabel=document.getElementById('darknessLabel');
+ const eventSelect=document.getElementById('event'), meteors=document.getElementById('meteors'), aurora=document.getElementById('aurora'), flash=document.getElementById('flash');
+ const risingMoon=document.getElementById('risingMoon');
+ const bubbles=[...document.querySelectorAll('.bubble')];
+ const npcs=[...document.querySelectorAll('.npc')];
+ const feed=document.getElementById('feed'), eventBanner=document.getElementById('eventBanner');
+ const heatHaze=document.getElementById('heatHaze'), rain=document.getElementById('rain');
+ const climateName=document.getElementById('climateName');
+ const satellite=document.getElementById('satellite'), comet=document.getElementById('comet');
+ const snow=document.getElementById('snow'), ash=document.getElementById('ash'), sand=document.getElementById('sand'), fireflies=document.getElementById('fireflies');
+ const rainbow=document.getElementById('rainbow'), halo=document.getElementById('halo'), planetGlow=document.getElementById('planetGlow'), ufo=document.getElementById('ufo'), volcanoGlow=document.getElementById('volcanoGlow');
+ const moodValue=document.getElementById('moodValue'), reactionItems=document.getElementById('reactionItems');
+ const festivalLights=document.getElementById('festivalLights'), droneShow=document.getElementById('droneShow');
+ let lastPhaseKey='clear', climateMode='normal', crowdFrozen=false;
+ const toast=document.getElementById('toast'),player=document.getElementById('player'),scoreEl=document.getElementById('score');
+
+ let progress=0, playing=true, last=performance.now(), glasses=false, px=50, py=8, discoveries=new Set();
+ const speeds=[0,1,5,15,30,60,120];
+
+
+
+ function logReaction(text){const el=document.createElement('div');el.className='logItem';el.textContent=new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})+' • '+text;reactionItems.prepend(el);while(reactionItems.children.length>10)reactionItems.lastElementChild.remove();}
+ function setMood(mood){moodValue.textContent=mood;}
+ function animateCrowd(mode){npcs.forEach(n=>{n.classList.remove('excited','scared','cold','hot');if(mode==='excited')n.classList.add('excited');if(mode==='scared')n.classList.add('scared');if(mode==='cold')n.classList.add('cold');if(mode==='hot')n.classList.add('hot');setTimeout(()=>n.classList.remove('excited','scared'),900);});}
+
+ function banner(t){
+   eventBanner.textContent=t;
+   eventBanner.style.opacity='1';
+   eventBanner.style.transform='translateX(-50%) translateY(0)';
+   clearTimeout(banner.t);
+   banner.t=setTimeout(()=>{eventBanner.style.opacity='0';eventBanner.style.transform='translateX(-50%) translateY(-12px)'},2200);
+ }
+ const names=["Maya","Leo","Sophie","Noah","Ava","Jack","Ruby","Oliver","Lily","Theo","Amelia","Finn"];
+ const handles=["@skywatcher","@eclipsefan","@fieldcam","@cloudchaser","@totalitylive","@astroclub","@sunspot","@nightshift"];
+ const postText={
+   clear:["Crowd is building at the viewing field ☀️","Camera setup complete. Now we wait.","Clear skies so far!"],
+   early:["First contact! Tiny bite out of the Sun 🌒","THE ECLIPSE HAS STARTED","Everyone just put their glasses on."],
+   deep:["The daylight is getting properly strange now.","Temperature is dropping and shadows look razor sharp.","Sun is officially a crescent 🌘"],
+   near:["It feels like sunset in the middle of the event.","Crowd has gone from chatting to absolutely silent.","TOTALITY IS SO CLOSE."],
+   total:["TOTALITY. I have no words. 🌑✨","The corona is visible and the horizon is glowing.","Stars in the daytime. Unreal."],
+   after:["Sunlight returning. That was incredible.","Everyone is comparing photos now.","Post-eclipse crowd is BUZZING."],
+   meteor:["Meteor shower during the eclipse??? 🌠","I just counted five meteors!"],
+   storm:["Thunder just rolled over the viewing site ⛈️","Lightning + eclipse is an absurd combo."],
+   aurora:["Aurora above the eclipse. The sky is showing off.","Green curtains across the sky ✨"],
+   super:["Super El Niño mode has pushed the heat way up 🔥","Heat haze over the whole field."],
+   mega:["Mega El Niño mode is absolutely unhinged ☄️🔥","Extreme heat scenario triggered."],
+   rainburst:["Sudden rainburst! Everyone covering cameras 🌧️"],
+   cold:["Massive temperature drop just hit the field ❄️"]
+ };
+ function addPost(kind, custom){
+   const arr=postText[kind]||postText.clear;
+   const p=document.createElement('div'); p.className='post';
+   const nm=names[Math.floor(Math.random()*names.length)];
+   const handle=handles[Math.floor(Math.random()*handles.length)];
+   p.innerHTML='<strong>'+nm+' <span class="meta">'+handle+'</span></strong><p>'+(custom||arr[Math.floor(Math.random()*arr.length)])+'</p><div class="meta">just now • ♥ '+Math.floor(3+Math.random()*740)+'</div>';
+   feed.prepend(p);
+   while(feed.children.length>9) feed.lastElementChild.remove();
+ }
+ function phaseKey(pct,p){
+   if(pct>=99)return 'total';
+   if(p>.53 && pct<96)return 'after';
+   if(pct>=85)return 'near';
+   if(pct>=45)return 'deep';
+   if(pct>=3)return 'early';
+   return 'clear';
+ }
+ function applyPhaseReactions(key){
+   const q=phaseQuotes[key]||phaseQuotes.clear;
+   bubbles.forEach((b,i)=>b.textContent='"'+q[i%q.length]+'"');
+   npcs.forEach((npc,i)=>{
+     npc.style.transform=(key==='total'?'scale('+(0.82+(i%3)*.07)+') translateY(-'+(i%2?3:0)+'px)':'');
+     if(key==='total' || key==='near') reaction(npc,key==='total'?'🙌':'😮');
+   });
+   addPost(key);
+ }
+ function reaction(npc,emoji){
+   const r=document.createElement('div'); r.className='reactionIcon'; r.textContent=emoji; npc.appendChild(r); setTimeout(()=>r.remove(),750);
+ }
+ let roam=true;
+ function roamNPCs(){
+   if(!roam || crowdFrozen)return;
+   npcs.forEach((npc,i)=>{
+     npc.classList.add('walking');
+     const left=18+Math.random()*64;
+     const bottom=20+Math.random()*8;
+     npc.style.left=left+'%'; npc.style.right='auto'; npc.style.bottom=bottom+'%';
+     setTimeout(()=>npc.classList.remove('walking'),850);
+   });
+ }
+ setInterval(roamNPCs,4200);
+ setInterval(()=>addPost(lastPhaseKey),8500);
+
+ function burstParticles(container,cls,count,minD,maxD){for(let i=0;i<count;i++)setTimeout(()=>{const p=document.createElement('div');p.className='particle '+cls;p.style.left=Math.random()*100+'%';p.style.top='-25px';p.style.animationDuration=(minD+Math.random()*(maxD-minD))+'s';container.appendChild(p);setTimeout(()=>p.remove(),(maxD+1)*1000);},i*18);}
+ function makeSnow(c=70){burstParticles(snow,'snowflake',c,2.5,5.5)}
+ function makeAsh(c=80){burstParticles(ash,'ashflake',c,3,7)}
+ function makeSand(c=90){for(let i=0;i<c;i++)setTimeout(()=>{const p=document.createElement('div');p.className='particle sandgrain';p.style.left='-30px';p.style.top=(20+Math.random()*65)+'%';p.style.animationDuration=(.7+Math.random()*1.4)+'s';sand.appendChild(p);setTimeout(()=>p.remove(),2400);},i*12);}
+ function makeFireflies(c=45){for(let i=0;i<c;i++)setTimeout(()=>{const p=document.createElement('div');p.className='particle firefly';p.style.left=(10+Math.random()*80)+'%';p.style.top=(45+Math.random()*35)+'%';p.style.animationDuration=(1.2+Math.random()*2.5)+'s';fireflies.appendChild(p);setTimeout(()=>p.remove(),4000);},i*40);}
+
+ function makeRainBurst(count=45){
+   for(let i=0;i<count;i++){
+     setTimeout(()=>{
+       const d=document.createElement('div');d.className='drop';d.style.left=Math.random()*100+'%';d.style.top='-30px';d.style.animationDuration=(.4+Math.random()*.45)+'s';rain.appendChild(d);setTimeout(()=>d.remove(),1000);
+     },i*18);
+   }
+ }
+ function setClimate(mode){
+   climateMode=mode; climateName.textContent=mode==='normal'?'Normal':mode==='super'?'Super El Niño':mode==='mega'?'Mega El Niño':mode==='cold'?'Sudden Chill':'Rainburst';
+   heatHaze.style.opacity='0';
+   if(mode==='normal'){game.style.filter='none';heatHaze.style.opacity='0';banner('🌤 Climate returned to normal');}
+   if(mode==='super'){game.style.filter='sepia(.12) saturate(1.15) brightness(1.04)';heatHaze.style.opacity='.65';banner('🔥 SUPER EL NIÑO');crowdReact('heatwave');addPost('super');}
+   if(mode==='mega'){game.style.filter='sepia(.3) saturate(1.3) brightness(1.08)';heatHaze.style.opacity='1';banner('☄ MEGA EL NIÑO');crowdReact('heatwave');addPost('mega');}
+   if(mode==='cold'){game.style.filter='saturate(.72) brightness(.92)';banner('❄ SUDDEN CHILL');crowdReact('coldfront');addPost('cold');}
+   if(mode==='rainburst'){makeRainBurst(80);banner('🌧 RAINBURST');crowdReact('storm');addPost('rainburst');}
+ }
+ document.querySelectorAll('[data-climate]').forEach(b=>b.addEventListener('click',()=>setClimate(b.dataset.climate)));
+
+ function msg(t){toast.textContent=t;toast.style.opacity='1';toast.style.transform='translateX(-50%) translateY(0)';clearTimeout(msg.t);msg.t=setTimeout(()=>{toast.style.opacity='0';toast.style.transform='translateX(-50%) translateY(20px)'},1800)}
+ function discover(k,t){if(!discoveries.has(k)){discoveries.add(k);scoreEl.textContent=discoveries.size;msg(t)}}
+ function update(){
+   const p=Math.max(0,Math.min(1,progress));
+   const x=-185 + p*370;
+   occ.style.left=x+'px';
+   const dist=Math.abs(p-.5)/.5;
+   let cov=Math.max(0,1-dist);
+   if(body.value==='mars') cov*=.82;
+   if(body.value==='jupiter') cov=Math.min(1,cov*1.12);
+   const pct=Math.round(cov*100);
+   coverage.textContent=pct;bar.style.width=pct+'%';
+   let phaseText=pct>=99?'TOTALITY':pct>0?(p<.5?'Approaching':'Receding'):'Clear Sun';
+   phase.textContent=phaseText;
+   const eclipseDark=Math.pow(cov,1.7);
+   const customDark=Number(darkness.value)/100;
+   const darknessAmount=Math.max(eclipseDark, customDark);
+   darknessLabel.textContent=customDark===0?'Auto':Math.round(customDark*100)+'%';
+   skyTint.style.background=`rgba(0,8,25,${0.82*darknessAmount})`;
+   stars.style.opacity=Math.max(0,(darknessAmount-.5)/.5);
+   corona.style.opacity=pct>=97?'1':'0';
+   const l=Math.max(2,Math.round(100*(1-darknessAmount*.96)));
+   light.textContent=l+'%';
+   let baseTemp=24-5.5*eclipseDark;
+   if(climateMode==='super') baseTemp+=7;
+   if(climateMode==='mega') baseTemp+=13;
+   if(climateMode==='cold') baseTemp-=9;
+   temp.textContent=baseTemp.toFixed(1)+'°C';
+   const mins=Math.round(p*120);
+   clock.textContent=String(18+Math.floor(mins/60)).padStart(2,'0')+':'+String(mins%60).padStart(2,'0');
+   manual.value=Math.round(p*1000);
+   const rise=Math.max(0,Math.min(1,(p-.15)/.7));
+   risingMoon.style.transform=`translateY(${95-(rise*145)}px)`;
+   risingMoon.style.opacity=String(.35+rise*.65);
+   const pk=phaseKey(pct,p);
+   if(pk!==lastPhaseKey){lastPhaseKey=pk;applyPhaseReactions(pk);banner(pk==='total'?'🌑 TOTALITY':pk==='near'?'🌘 TOTALITY APPROACHING':pk==='after'?'☀️ SUNLIGHT RETURNING':'🌒 '+pk.toUpperCase()+' ECLIPSE');}
+   if(pct>=99) discover('totality','🌑 TOTALITY! The corona is visible.');
+ }
+ function loop(now){
+   const dt=(now-last)/1000; last=now;
+   if(playing && speeds[+speed.value]>0){
+     progress += dt * speeds[+speed.value] / 240;
+     if(progress>1){progress=1;playing=false;play.textContent='▶ Play'}
+     update();
+   }
+   requestAnimationFrame(loop);
+ }
+ speed.addEventListener('input',()=>{
+   const s=speeds[+speed.value]; speedLabel.textContent=s+'×'; playing=s>0; play.textContent=playing?'⏸ Pause':'▶ Play';
+   if(s===0) everyoneReact('paused','⏸ ECLIPSE PAUSED','The eclipse simulation just paused completely.');
+   else if(s>=30) everyoneReact('speedfast','⚡ ECLIPSE SPEED: '+s+'×','Someone just cranked the eclipse speed to '+s+'×.');
+   else everyoneReact('speedslow','🐌 ECLIPSE SPEED: '+s+'×','The eclipse speed changed to '+s+'×.');
+ });
+ let scrubTimer=null;
+ manual.addEventListener('input',()=>{progress=manual.value/1000;update();clearTimeout(scrubTimer);scrubTimer=setTimeout(()=>everyoneReact('jump','⏩ TIMELINE CHANGED','The eclipse timeline was manually moved.'),180);});
+ play.addEventListener('click',()=>{playing=!playing;if(playing && +speed.value===0){speed.value=1;speedLabel.textContent='1×'}play.textContent=playing?'⏸ Pause':'▶ Play'});
+ document.getElementById('totality').addEventListener('click',()=>{progress=.5;playing=false;play.textContent='▶ Play';update();everyoneReact('jump','⚡ JUMP TO TOTALITY','We just jumped straight to totality!');discover('jump','⚡ Jumped directly to maximum eclipse.')});
+ document.getElementById('reset').addEventListener('click',()=>{progress=0;playing=true;speed.value=1;speedLabel.textContent='1×';play.textContent='⏸ Pause';discoveries.clear();scoreEl.textContent=0;update();msg('Simulation reset')});
+ body.addEventListener('change',()=>{const val=body.value;occ.className=val==='moon'?'':val;const scaleMap={moon:1,mercury:.34,venus:.72,mars:.82,jupiter:1.16,saturn:1.08,uranus:.92,neptune:.94,earth:1.02,blackhole:.9};occ.style.transform='scale('+(scaleMap[val]||1)+')';planetGlow.style.opacity=val==='blackhole'?'1':'0';everyoneReact('planet','🪐 OCCULTER: '+body.options[body.selectedIndex].text.toUpperCase(),'The object crossing the Sun just changed to '+body.options[body.selectedIndex].text+'.');discover('body-'+val,'🪐 Now eclipsed by '+body.options[body.selectedIndex].text+'.');update();});
+ weather.addEventListener('change',()=>{const w=weather.value;clouds.style.opacity=w==='clear'?'.25':(['cloudy','rain','snow','afterrain'].includes(w)?'.75':'.96');game.classList.remove('foggy');rainbow.style.opacity='0';heatHaze.style.opacity='0';volcanoGlow.style.opacity='0';game.style.filter='none';game.style.animation='';if(w==='storm'){game.style.filter='saturate(.72) brightness(.82)';everyoneReact('storm','⛈ STORMY WEATHER','Storm clouds are building over the eclipse site.');}if(w==='rain'){makeRainBurst(120);everyoneReact('storm','🌧 HEAVY RAIN','Heavy rain has reached the crowd.');}if(w==='snow'){makeSnow(80);everyoneReact('coldfront','❄ SNOWFALL','Snow is falling during the eclipse.');}if(w==='blizzard'){makeSnow(150);game.style.filter='brightness(.86) saturate(.6)';everyoneReact('coldfront','🌨 BLIZZARD','A blizzard has hit the viewing field.');}if(w==='fog'){game.classList.add('foggy');everyoneReact('fog','🌫 DENSE FOG','Dense fog is covering the eclipse site.');}if(w==='sandstorm'){makeSand(120);game.style.filter='sepia(.65) brightness(.72)';everyoneReact('dust','🟠 SANDSTORM','A sandstorm is sweeping across the field.');}if(w==='ashfall'){makeAsh(120);game.style.filter='grayscale(.25) brightness(.72)';volcanoGlow.style.opacity='.8';everyoneReact('dust','🌋 VOLCANIC ASH','Ash is falling over the viewing area.');}if(w==='heat'){heatHaze.style.opacity='1';everyoneReact('heatwave','🔥 HEAT HAZE','Heat haze is distorting the horizon.');}if(w==='windy'){game.style.animation='windShake .28s ease-in-out infinite alternate';everyoneReact('wind','💨 VERY WINDY','Strong winds are battering the viewing field.');}if(w==='afterrain'){makeRainBurst(35);rainbow.style.opacity='1';everyoneReact('celebrate','🌈 RAINBOW','A rainbow has appeared after the rain.');}if(w==='clear'){everyoneReact('default','☀ CLEAR SKIES','The skies have cleared again.');}discover('weather-'+w,'🌦 Weather changed to '+w+'.');});
+ document.getElementById('glasses').addEventListener('click',e=>{glasses=!glasses;glassesOverlay.style.opacity=glasses?'.58':'0';e.currentTarget.classList.toggle('active',glasses);discover('glasses','🕶 Eclipse glasses equipped.')});
+ document.getElementById('streetlights').addEventListener('click',()=>{everyoneReact('powerrestore','💡 STREETLIGHTS TOGGLED','The streetlights around town were toggled.');discover('lights','💡 Streetlights switched on around town.');});
+ document.getElementById('photo').addEventListener('click',()=>{everyoneReact('photo','📸 CROWD PHOTO','Everyone is taking photos of the eclipse.');discover('photo','📸 Eclipse photo captured!')});
+ document.getElementById('crowd').addEventListener('click',()=>{everyoneReact('celebrate','🙌 CROWD CHEERS','The viewing field erupted into cheers.');discover('crowd','🙌 The viewing crowd cheers at the sky.')});
+ document.getElementById('birds').addEventListener('click',()=>{discover('birds','🐦 Birds react as the daylight fades.'); bubbles.forEach((b,i)=>{if(i%3===0)b.textContent='"The birds just went quiet!"';});});
+ document.getElementById('moveCrowd').addEventListener('click',e=>{roam=!roam;e.currentTarget.classList.toggle('active',roam);e.currentTarget.textContent=roam?'🚶 Roaming':'🧍 Still';if(roam)roamNPCs();});
+ document.getElementById('postNow').addEventListener('click',()=>{addPost(lastPhaseKey);msg('📱 New NPC post added');});
+ document.getElementById('panic').addEventListener('click',()=>everyoneReact('panic','😱 PANIC MODE','The crowd is panicking at the viewing field.'));
+ document.getElementById('celebrate').addEventListener('click',()=>everyoneReact('celebrate','🎉 CELEBRATION MODE','The whole crowd is celebrating.'));
+ document.getElementById('freezeCrowd').addEventListener('click',e=>{crowdFrozen=!crowdFrozen;e.currentTarget.classList.toggle('active',crowdFrozen);e.currentTarget.textContent=crowdFrozen?'▶ Unfreeze Crowd':'🧍 Freeze Crowd';everyoneReact(crowdFrozen?'paused':'speedslow',crowdFrozen?'🧍 CROWD FROZEN':'🚶 CROWD MOVING',crowdFrozen?'The crowd stopped moving.':'The crowd started moving again.');});
+ document.getElementById('resetCrowd').addEventListener('click',()=>{crowdFrozen=false;roam=true;crowdReact('default');roamNPCs();banner('🔄 CROWD RESET');addPost('clear','Crowd behaviour reset to normal.');});
+ function move(dx,dy){px=Math.max(4,Math.min(94,px+dx));py=Math.max(4,Math.min(26,py+dy));player.style.left=px+'%';player.style.bottom=py+'%'}
+ game.addEventListener('keydown',e=>{
+   if(['ArrowLeft','a','A'].includes(e.key))move(-2,0);
+   if(['ArrowRight','d','D'].includes(e.key))move(2,0);
+   if(['ArrowUp','w','W'].includes(e.key))move(0,1);
+   if(['ArrowDown','s','S'].includes(e.key))move(0,-1);
+   if(['e','E'].includes(e.key))discover('explore','🧭 You explored the eclipse viewing area.');
+ });
+
+ let darkTimer=null; darkness.addEventListener('input',()=>{update();clearTimeout(darkTimer);darkTimer=setTimeout(()=>everyoneReact('darkness','🌘 WORLD DARKNESS: '+darkness.value+'%','World darkness changed to '+darkness.value+'%.'),220);discover('darkness','🌘 Manual world darkness unlocked.')});
+
+ function spawnMeteor(){
+   const m=document.createElement('div');
+   m.className='meteor';
+   m.style.left=(45+Math.random()*55)+'%';
+   m.style.top=(Math.random()*35)+'%';
+   meteors.appendChild(m);
+   setTimeout(()=>m.remove(),1200);
+ }
+ let meteorTimer=null, stormTimer=null;
+ function clearEvents(){
+   clearInterval(meteorTimer); clearInterval(stormTimer);
+   meteorTimer=null; stormTimer=null;
+   aurora.style.opacity='0';
+   game.style.animation='';
+   resetEventVisuals();
+ }
+ function lightning(){
+   flash.style.opacity='.75';
+   setTimeout(()=>flash.style.opacity='0',90);
+ }
+
+ const phaseQuotes={
+   clear:["Still looks normal.","Plenty of time yet.","I found a good spot.","The Sun is so bright.","I'm setting up my camera.","Anyone got spare glasses?","The crowd is getting bigger.","This is going to be good."],
+   early:["It's starting!","I can see a tiny bite!","The Moon is moving in.","That is actually so cool.","Look through your glasses!","It's beginning!","The light still looks normal.","We're officially underway."],
+   deep:["It's getting weirdly dim.","The shadows look strange.","It's definitely cooler.","The Sun is a crescent now!","Streetlights might turn on soon.","This feels unreal.","Everyone's gone quiet.","We are getting CLOSE."],
+   near:["WHY IS IT SO DARK?!","Look at the horizon!","The temperature just dropped.","The birds have gone quiet.","TOTALITY SOON!","I can barely see my shadow.","This is incredible.","Everyone look up!"],
+   total:["TOTALITY!!!","THE CORONA!","OH MY GOD LOOK!","This is unbelievable!","The whole horizon is glowing!","I can see stars!","Best thing I've ever seen.","Nobody move, just LOOK."],
+   after:["The light is coming back.","That went so fast.","I can't believe we saw that.","Check your photos!","It's getting warmer again.","That was amazing.","The Sun is returning.","I'm never forgetting that."]
+ };
+
+ const quoteSets={
+   default:["This is unreal!","How dark will it get?","I brought eclipse glasses!","Look at the sky!","My camera is ready!","That light looks so weird.","I can see the Moon!","Best viewing spot ever."],
+   meteor:["METEORS!","Did you SEE that one?!","Make a wish!","There are loads of them!","Camera up!","That one was huge!","The whole sky is moving!","This is insane!"],
+   storm:["That thunder was LOUD!","We should get under cover!","The clouds are coming fast!","Lightning!","Maybe not the best camera weather...","That sky looks angry.","The eclipse AND a storm?!","I felt that thunder!"],
+   aurora:["The sky is glowing!","Those colours are amazing.","Is that really an aurora?","Look above the Sun!","This is beautiful.","Green lights everywhere!","I need a photo of this.","No way this is happening!"],
+   wind:["My hat nearly flew off!","Hold onto everything!","That wind is strong!","The trees are going mad.","My tripod!","This got dramatic fast.","It's freezing now!","Someone grab the blanket!"],
+   fog:["Where did the Sun go?!","I can barely see the town.","The fog came out of nowhere.","This is creepy.","There goes the view...","I can only see silhouettes.","Stay close!","The whole field vanished!"],
+   blackout:["THE LIGHTS WENT OUT!","Was that the eclipse?!","The whole town is dark!","My phone still works.","That is actually scary.","Look at all the stars!","No streetlights anywhere.","Power cut!"],
+   supermoon:["That Moon is MASSIVE!","It's coming over the horizon!","Look how big it looks!","That's beautiful.","The Moon looks enormous.","Everyone look east!","Get the camera!","This is unreal!"],
+   redsky:["Why is the sky RED?!","That horizon looks wild.","This feels like a movie.","Everything is glowing.","The clouds are orange!","I've never seen this before.","Look at the colour!","That is dramatic."],
+   starburst:["There are SO many stars!","The sky is packed!","You can see everything!","Is that a planet too?","I've never seen this many stars.","The eclipse made the sky explode.","Look straight up!","This is gorgeous."],
+   fireball:["WHAT WAS THAT?!","A FIREBALL!","That was brighter than Venus!","Did anyone film that?","It crossed the whole sky!","That was enormous!","No way!","I saw it break apart!"],
+   dust:["I can't see anything!","The wind is full of dust!","Cover the cameras!","My eyes!","Everything is orange!","Get inside!","This came out of nowhere!","The horizon disappeared!"],
+   hail:["HAIL?!","Ow!","Cover the equipment!","Run for the shelter!","This weather is ridiculous!","The ground is turning white!","Protect the cameras!","Everyone move!"],
+   heatwave:["It got REALLY hot.","The air feels heavy.","That heat haze is wild.","I need water.","Even the wind is warm.","This is intense.","The grass looks baked.","Stay in the shade."],
+   coldfront:["Why did it get freezing?!","I need a jacket.","That wind is icy.","My hands are cold.","Temperature just dropped!","This changed fast.","I can see my breath... almost.","What happened to summer?"],
+   powerrestore:["The lights are back!","Power's back on!","The town just lit up.","Finally!","My charger works again.","Streetlights restored!","That blackout was wild!","Everything's normal again."],
+   speedfast:["WHY IS IT MOVING SO FAST?!","Did someone fast-forward the eclipse?","That was quick!","The Moon is flying across it!","No way this is normal speed.","My camera timer can't keep up!","Everything is changing so fast.","We skipped like ten minutes!"],
+   speedslow:["Did it slow down?","This is taking ages now.","The Moon barely moved.","We have loads of time.","Someone hit slow motion.","Okay this is peaceful.","My timelapse is going to be LONG.","It is crawling now."],
+   paused:["Wait... it stopped.","Did the eclipse freeze?","Nothing is moving.","Someone paused time.","This is so weird.","The Moon is just sitting there.","I guess we wait?","The sky is frozen."],
+   jump:["WE JUST SKIPPED TO TOTALITY?!","What happened to the rest of it?!","That was sudden!","We just teleported through the eclipse!","My camera missed everything!","How are we already here?!","That jump was wild.","No warning at all!"],
+   darkness:["Why did it suddenly get darker?","The light changed instantly.","Did someone dim the world?","That is MUCH darker.","My eyes need a second.","Streetlights should be on now.","This looks like night.","The whole field changed."],
+   planet:["That is NOT the Moon!","What is that in front of the Sun?!","Is that... another planet?","This simulation is getting weird.","That thing is huge!","Okay, that's definitely different.","Everyone look at the Sun!","What are we even watching now?"],
+   glasses:["Good, keep the glasses on.","Safety first!","Nice eclipse glasses.","I need a pair too.","That looks much better through filters.","Don't stare at the Sun!","Proper glasses, good.","Yep, that's the safe way."],
+   photo:["Everyone smile!","Did you get the shot?","Check the exposure!","That photo looked amazing.","Send me that later.","I hope the corona showed up.","My camera is full already.","One more photo!"],
+   celebrate:["WOOOO!","BEST ECLIPSE EVER!","THIS IS AMAZING!","Everyone cheer!","What a day!","I can't believe this!","That was incredible!","We actually saw it!"],
+   panic:["WHAT IS HAPPENING?!","RUN?!","Everyone stay together!","This is getting chaotic!","I don't like this!","Where do we go?!","Someone explain this!","Okay I'm panicking now."],
+   satellite:["Satellite!","I can see something moving!","That's crossing the sky fast.","Is that the ISS?","Tiny bright dot overhead!","I spotted it!","Look up, left side!","That is definitely moving."],
+   comet:["A COMET?!","Look at that tail!","That is beautiful.","Is this even possible?!","The sky is showing off today.","I can see the whole tail!","Everyone look up!","That thing is massive."],
+   sirens:["Why are the sirens on?","What's happening in town?","That sounds serious.","Everyone's checking their phones.","Please tell me it's a test.","Those sirens are loud.","Should we leave?","This day keeps getting stranger."],
+   festival:["Music's starting!","The festival lights are on!","This is such a vibe.","Food stalls are open!","Best eclipse party ever.","Everyone's dancing now.","This field is packed!","The whole town showed up."],
+   drone:["DRONES!","Look at the formation!","They made a star!","That is so cool.","The drones are above the field!","They're changing shape!","Camera up!","This is getting cinematic."]
+ };
+ function crowdReact(kind){
+   const q=quoteSets[kind]||quoteSets.default;
+   bubbles.forEach((b,i)=>{
+     b.textContent='"'+q[i%q.length]+'"';
+     const npc=npcs[i]; if(npc) reaction(npc,kind==='panic'?'😱':kind==='celebrate'?'🎉':kind==='photo'?'📸':kind==='glasses'?'🕶️':kind==='paused'?'🤨':'😮');
+   });
+ }
+ function everyoneReact(kind,bannerText,socialText){crowdReact(kind);if(bannerText)banner(bannerText);if(socialText)addPost(lastPhaseKey,socialText)}
+ function resetEventVisuals(){
+   game.classList.remove('foggy'); festivalLights.style.opacity='0'; droneShow.style.opacity='0'; satellite.style.opacity='0'; comet.style.opacity='0';rainbow.style.opacity='0';halo.style.opacity='0';planetGlow.style.opacity='0';ufo.style.opacity='0';volcanoGlow.style.opacity='0';
+   risingMoon.style.width='88px'; risingMoon.style.height='88px';
+   document.getElementById('stars').style.backgroundSize='';
+   if(eventSelect.value!=='storm') game.style.filter='none';
+   game.style.background='linear-gradient(#6db5ff 0%,#bfe4ff 56%,#f4cb8f 76%,#214466 100%)';
+ }
+ eventSelect.addEventListener('change',()=>{
+   clearEvents();
+   const ev=eventSelect.value;
+   crowdReact(ev);
+   if(ev==='meteor'){
+     meteorTimer=setInterval(spawnMeteor,300);
+     for(let i=0;i<7;i++) setTimeout(spawnMeteor,i*100);
+     discover('meteor','🌠 Meteor shower has begun!');
+   }
+   if(ev==='storm'){
+     weather.value='storm';
+     clouds.style.opacity='.96';
+     game.style.filter='saturate(.65) brightness(.72)';
+     stormTimer=setInterval(()=>{if(Math.random()>.35)lightning()},1200);
+     discover('thunder','⛈ Thunderstorm rolling over the town.');
+   }
+   if(ev==='aurora'){
+     aurora.style.opacity='1';
+     discover('aurora','✨ Aurora appears above the eclipse.');
+   }
+   if(ev==='wind'){
+     game.style.animation='windShake .35s ease-in-out infinite alternate';
+     discover('wind','💨 Strong winds sweep through the viewing area.');
+   }
+   if(ev==='fog'){
+     game.classList.add('foggy');
+     discover('fog','🌫 Heavy fog rolls across the viewing field.');
+   }
+   if(ev==='blackout'){
+     skyTint.style.background='rgba(0,0,8,.92)';
+     stars.style.opacity='1';
+     discover('blackout','⚫ The town loses power during the eclipse.');
+   }
+   if(ev==='supermoon'){
+     risingMoon.style.width='150px';
+     risingMoon.style.height='150px';
+     risingMoon.style.transform='translateY(-35px)';
+     risingMoon.style.opacity='1';
+     discover('supermoon','🌕 A huge Moon rises over the horizon.');
+   }
+   if(ev==='redsky'){
+     game.style.background='linear-gradient(#5e2d48 0%,#a64136 45%,#ff9a55 72%,#432f3e 100%)';
+     discover('redsky','🔴 The entire horizon turns deep red.');
+   }
+   if(ev==='starburst'){
+     stars.style.opacity='1';
+     stars.style.backgroundSize='80px 80px';
+     discover('starburst','✨ The sky fills with an extreme starfield.');
+   }
+   if(ev==='fireball'){
+     for(let i=0;i<3;i++)setTimeout(spawnMeteor,i*180);
+     crowdReact('fireball'); addPost('meteor','A huge fireball just crossed the eclipse sky! ☄️');
+     discover('fireball','☄ A bright fireball tears across the sky.');
+   }
+   if(ev==='dust'){
+     game.classList.add('foggy'); game.style.filter='sepia(.7) saturate(.7) brightness(.72)';
+     crowdReact('dust'); discover('dust','🟠 Dust storm reaches the viewing site.');
+   }
+   if(ev==='hail'){
+     makeRainBurst(110); crowdReact('hail'); discover('hail','🧊 Hail bursts over the crowd.');
+   }
+   if(ev==='heatwave'){
+     setClimate('super'); crowdReact('heatwave'); discover('heatwave','🔥 Extreme heatwave mode activated.');
+   }
+   if(ev==='coldfront'){
+     setClimate('cold'); crowdReact('coldfront'); discover('coldfront','❄ A sudden cold front sweeps through.');
+   }
+   if(ev==='powerrestore'){
+     game.style.filter='none'; crowdReact('powerrestore'); addPost('clear','Power has been restored across the town 💡');
+     discover('powerrestore','💡 Power restored across town.');
+   }
+   if(ev==='satellite'){satellite.style.opacity='1';satellite.style.left='95%';satellite.style.top='18%';satellite.animate([{transform:'translate(0,0)'},{transform:'translate(-85vw,28vh)'}],{duration:5000,easing:'linear'});crowdReact('satellite');addPost('clear','A bright satellite just crossed the eclipse sky.');setTimeout(()=>satellite.style.opacity='0',5200);discover('satellite','🛰 Satellite pass overhead.');}
+   if(ev==='comet'){comet.style.opacity='1';comet.style.left='88%';comet.style.top='16%';comet.animate([{transform:'translate(0,0) rotate(-18deg)'},{transform:'translate(-80vw,35vh) rotate(-18deg)'}],{duration:6500,easing:'linear'});crowdReact('comet');addPost('meteor','A comet-like object appeared over the horizon ☄️');setTimeout(()=>comet.style.opacity='0',6700);discover('comet','☄ Comet appearance triggered.');}
+   if(ev==='earthquake'){document.body.classList.add('quake');crowdReact('panic');banner('🌍 GROUND TREMOR');setTimeout(()=>document.body.classList.remove('quake'),1200);addPost('clear','The viewing field shook for a few seconds.');discover('earthquake','🌍 Ground tremor shakes the field.');}
+   if(ev==='sirens'){crowdReact('sirens');banner('🚨 EMERGENCY SIRENS');addPost('clear','Emergency sirens are sounding across town.');discover('sirens','🚨 Emergency sirens activated.');}
+   if(ev==='festival'){festivalLights.style.opacity='1';crowdReact('festival');banner('🎪 ECLIPSE FESTIVAL');addPost('clear','The eclipse festival has started at the viewing field 🎉');discover('festival','🎪 Eclipse festival begins.');}
+   if(ev==='drone'){droneShow.style.opacity='1';crowdReact('drone');banner('🚁 DRONE LIGHT SHOW');addPost('clear','Drone show started above the crowd.');setTimeout(()=>droneShow.style.opacity='0',7000);discover('drone','🚁 Drone light show begins.');}
+
+   if(ev==='solarflare'){flash.style.opacity='.55';planetGlow.style.opacity='1';setTimeout(()=>flash.style.opacity='0',180);everyoneReact('panic','☀ SOLAR FLARE VISUAL','A dramatic solar-flare effect appeared around the Sun.');discover('solarflare','☀ Solar flare visual triggered.');}
+   if(ev==='halo'){halo.style.opacity='1';everyoneReact('celebrate','⭕ SOLAR HALO','A bright halo has appeared around the Sun.');discover('halo','⭕ Solar halo effect triggered.');}
+   if(ev==='fireflies'){makeFireflies(60);everyoneReact('celebrate','✨ FIREFLY SWARM','Fireflies are glowing around the viewing field.');discover('fireflies','✨ Firefly swarm begins.');}
+   if(ev==='ufo'){ufo.style.opacity='1';ufo.style.left='5%';ufo.animate([{transform:'translateX(0)'},{transform:'translateX(85vw) translateY(40px)'}],{duration:6200,easing:'linear'});everyoneReact('panic','🛸 UFO FLYBY','Something unidentified just crossed the eclipse sky.');setTimeout(()=>ufo.style.opacity='0',6500);discover('ufo','🛸 UFO flyby triggered.');}
+   if(ev==='volcano'){volcanoGlow.style.opacity='1';makeAsh(90);everyoneReact('panic','🌋 DISTANT VOLCANO','A distant orange glow and ash appear on the horizon.');discover('volcano','🌋 Volcano glow event triggered.');}
+   if(ev==='doublemeteor'){for(let i=0;i<14;i++)setTimeout(spawnMeteor,i*80);everyoneReact('meteor','🌠 DOUBLE METEOR BURST','A sudden burst of meteors filled the sky.');discover('doublemeteor','🌠 Double meteor burst triggered.');}
+   if(ev==='nightfall'){darkness.value=100;update();everyoneReact('darkness','🌌 INSTANT NIGHT MODE','The world was forced into instant night.');discover('nightfall','🌌 Instant night mode triggered.');}
+
+   if(ev==='none'){
+     crowdReact('default');
+     game.style.filter=weather.value==='storm'?'saturate(.72) brightness(.82)':'none';
+     msg('Special event cleared');
+   }
+ });
+
+ game.addEventListener('pointerdown',()=>game.focus());
+ addPost('clear','We just arrived at the viewing field. Clear skies! ☀️'); addPost('clear','Crowd is growing fast. Eclipse glasses ready.');logReaction('Simulation ready. Crowd is watching the sky.');setMood('Calm');update();requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
